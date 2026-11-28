@@ -54,6 +54,37 @@ Don't have a test dataset ready? We also do production-aligned test set generati
 - 🔗 Seamless Integrations: Works flawlessly with popular LLM frameworks like LangChain and major observability tools.
 - 📊 Build feedback loops: Leverage production data to continually improve your LLM applications.
 
+## 🏗️ Architecture
+
+Every evaluation in Ragas flows through the same four stages, whether you run
+one metric over a handful of samples or a full experiment:
+
+```mermaid
+flowchart LR
+    accDescr: Ragas evaluation pipeline. An evaluation dataset of samples enters a metric, which applies an LLM prompt or scorer, runs through the asynchronous executor with retries and cancellation, and produces per-sample EvaluationResult scores that can be analyzed as distributions or exported to pandas.
+    A["Evaluation dataset<br/>question · answer · contexts"] --> B["Metric<br/>LLM prompt + scorer"]
+    B --> C["Executor<br/>async · retries · cancellation"]
+    C --> D["EvaluationResult<br/>per-sample scores"]
+    D --> E["Analysis<br/>distributions · to_pandas() · scripts/ragas_result_report.py"]
+
+    classDef primary fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
+    classDef success fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef muted fill:#f1f5f9,stroke:#64748b,stroke-width:1px,color:#0f172a
+    class A primary
+    class B,C success
+    class D,E muted
+```
+
+Where the stages live in the source tree:
+
+| Stage | Module | Responsibility |
+| :--- | :--- | :--- |
+| Samples | `src/ragas/dataset_schema.py` | Typed evaluation samples and their pandas/JSONL views |
+| Metrics | `src/ragas/metrics/` | Faithfulness, answer relevancy, context precision, rubric critics, and more |
+| Execution | `src/ragas/executor.py` | Concurrent metric runs with retries, run configs, and cancellation |
+| Results | `src/ragas/evaluation.py` | `EvaluationResult` with per-sample `scores` and aggregate views |
+| LLM plumbing | `src/ragas/llms/`, `src/ragas/prompt/` | Model adapters and reusable prompt templates behind every LLM-based metric |
+
 ## :shield: Installation
 
 Pypi:
@@ -136,6 +167,35 @@ if __name__ == "__main__":
 > **Note**: Make sure your `OPENAI_API_KEY` environment variable is set.
 
 Find the complete [Quickstart Guide](https://docs.ragas.io/en/latest/getstarted/quickstart)
+
+### Interactive result analysis (no API key needed)
+
+Already have evaluation scores? The bundled report script turns them into a
+distribution report — per-metric mean, median, spread, and the lowest-scoring
+samples — so a regression never hides inside an average. It reads the same
+shapes Ragas produces (`EvaluationResult.scores` JSON or a `to_pandas()` CSV)
+and uses only the Python standard library:
+
+```bash
+# JSON: a list of per-sample score dicts, exactly as EvaluationResult.scores
+python scripts/ragas_result_report.py results.json
+
+# CSV: one metric column per header, as produced by EvaluationResult.to_pandas()
+python scripts/ragas_result_report.py results.csv --json
+```
+
+```text
+Ragas result distribution report (2 samples)
+
+metric: faithfulness
+  n=2 missing=0 mean=0.45 median=0.45 stdev=0.353553
+  min=0.2 p10=0.25 p90=0.65 max=0.7 spread=0.4
+  worst row 0: 0.2
+  worst row 1: 0.7
+```
+
+The script is covered by `tests/unit/test_result_report.py` and runs offline,
+which makes it a convenient first check on any experiment's outputs.
 
 ## Want help in improving your AI application using evals?
 
