@@ -16,6 +16,7 @@ Inputs are the same shapes ``ragas_result_report.py`` reads:
 
 Exit codes: 0 no regressions, 1 regressions flagged, 2 invalid input.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -122,7 +123,9 @@ def format_text_comparison(report_data: t.Dict[str, t.Any]) -> str:
     if report_data["only_in_baseline"]:
         lines.append(f"only in baseline: {', '.join(report_data['only_in_baseline'])}")
     if report_data["only_in_candidate"]:
-        lines.append(f"only in candidate: {', '.join(report_data['only_in_candidate'])}")
+        lines.append(
+            f"only in candidate: {', '.join(report_data['only_in_candidate'])}"
+        )
     if report_data["regressions"]:
         lines.append(f"regressions: {', '.join(report_data['regressions'])}")
     else:
