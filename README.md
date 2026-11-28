@@ -65,7 +65,7 @@ flowchart LR
     A["Evaluation dataset<br/>question · answer · contexts"] --> B["Metric<br/>LLM prompt + scorer"]
     B --> C["Executor<br/>async · retries · cancellation"]
     C --> D["EvaluationResult<br/>per-sample scores"]
-    D --> E["Analysis<br/>distributions · to_pandas() · scripts/ragas_result_report.py"]
+    D --> E["Analysis<br/>distributions · run comparison · to_pandas()"]
 
     classDef primary fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
     classDef success fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
@@ -196,6 +196,35 @@ metric: faithfulness
 
 The script is covered by `tests/unit/test_result_report.py` and runs offline,
 which makes it a convenient first check on any experiment's outputs.
+
+### Gate CI on regressions
+
+Comparing two runs — a trusted baseline and a candidate — is where evaluation
+turns into a quality gate. `scripts/compare_eval_runs.py` checks the mean
+*and* the low decile (p10) of every shared metric, so a collapsed tail cannot
+hide behind a steady average:
+
+```bash
+python scripts/compare_eval_runs.py baseline.json candidate.json
+```
+
+```text
+Ragas run comparison (baseline -> candidate)
+metric: answer_relevancy  [mean_regression,p10_regression]  mean 0.79 -> 0.683333 (-0.106667)  p10 0.774 -> 0.584 (-0.19)
+metric: faithfulness  [mean_regression]  mean 0.82 -> 0.813333 (-0.006667)  p10 0.796 -> 0.802 (+0.006)
+regressions: answer_relevancy, faithfulness
+```
+
+Exit codes are CI-ready: `0` clean, `1` regressions flagged, `2` invalid
+input — so a workflow can gate with tolerances of its choosing:
+
+```bash
+python scripts/compare_eval_runs.py main-results.json pr-results.json \
+    --mean-tolerance 0.02 --p10-tolerance 0.05 --json > comparison.json
+```
+
+Both tools share the same loaders (`EvaluationResult.scores` JSON or
+`to_pandas()` CSV) and are covered by `tests/unit/test_compare_eval_runs.py`.
 
 ## Want help in improving your AI application using evals?
 
